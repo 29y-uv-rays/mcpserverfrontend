@@ -3,12 +3,11 @@
 import { useState, useRef, useCallback, type FormEvent, type ChangeEvent } from "react";
 
 interface InputBarProps {
-  onSendText: (text: string) => void;
-  onSendImage: (file: File) => void;
+  onSend: (text?: string, image?: File) => void;
   disabled: boolean;
 }
 
-export default function InputBar({ onSendText, onSendImage, disabled }: InputBarProps) {
+export default function InputBar({ onSend, disabled }: InputBarProps) {
   const [text, setText] = useState("");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -19,16 +18,11 @@ export default function InputBar({ onSendText, onSendImage, disabled }: InputBar
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validate file type
-    if (!file.type.startsWith("image/")) {
-      return;
-    }
+    if (!file.type.startsWith("image/")) return;
 
     setSelectedFile(file);
     const url = URL.createObjectURL(file);
     setPreviewUrl(url);
-    // Clear text - user can't send both
-    setText("");
   }, []);
 
   const clearImage = useCallback(() => {
@@ -43,17 +37,22 @@ export default function InputBar({ onSendText, onSendImage, disabled }: InputBar
       e.preventDefault();
       if (disabled) return;
 
-      if (selectedFile) {
-        onSendImage(selectedFile);
-        clearImage();
-      } else if (text.trim()) {
-        onSendText(text.trim());
-        setText("");
-      }
+      const trimmedText = text.trim();
+      const hasText = trimmedText.length > 0;
+      const hasImage = selectedFile !== null;
 
+      if (!hasText && !hasImage) return;
+
+      onSend(
+        hasText ? trimmedText : undefined,
+        hasImage ? selectedFile : undefined
+      );
+
+      setText("");
+      if (hasImage) clearImage();
       textInputRef.current?.focus();
     },
-    [disabled, selectedFile, text, onSendText, onSendImage, clearImage]
+    [disabled, selectedFile, text, onSend, clearImage]
   );
 
   const hasContent = text.trim().length > 0 || selectedFile !== null;
@@ -118,17 +117,14 @@ export default function InputBar({ onSendText, onSendImage, disabled }: InputBar
           </svg>
         </button>
 
-        {/* Text Input */}
+        {/* Text Input — always active, even with image staged */}
         <input
           ref={textInputRef}
           type="text"
           value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            if (e.target.value && selectedFile) clearImage();
-          }}
-          placeholder={selectedFile ? "Image selected — press Send" : "Ask a math question..."}
-          disabled={disabled || !!selectedFile}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={selectedFile ? "Add a question about this image..." : "Ask a math question..."}
+          disabled={disabled}
           className="flex-1 h-10 px-4 rounded-xl bg-background border border-border text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent/50 focus:ring-1 focus:ring-accent/20 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
           autoComplete="off"
         />

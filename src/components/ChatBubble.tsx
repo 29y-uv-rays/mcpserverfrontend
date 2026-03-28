@@ -1,9 +1,18 @@
 "use client";
 
-import { memo, useState, useCallback } from "react";
+import { memo, useState, useCallback, useMemo } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
 import type { Message } from "@/lib/types";
 
-function ChatBubble({ message }: { message: Message }) {
+function ChatBubble({
+  message,
+  isStreaming = false,
+}: {
+  message: Message;
+  isStreaming?: boolean;
+}) {
   const isUser = message.role === "user";
   const [copied, setCopied] = useState(false);
 
@@ -16,6 +25,9 @@ function ChatBubble({ message }: { message: Message }) {
       // Clipboard API may fail in some contexts
     }
   }, [message.content]);
+
+  const remarkPlugins = useMemo(() => [remarkMath], []);
+  const rehypePlugins = useMemo(() => [rehypeKatex], []);
 
   return (
     <div
@@ -51,7 +63,7 @@ function ChatBubble({ message }: { message: Message }) {
           )}
 
           {/* Text content */}
-          {message.content && (
+          {(message.content || isStreaming) && (
             <div
               className={`relative group rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                 isUser
@@ -59,10 +71,22 @@ function ChatBubble({ message }: { message: Message }) {
                   : "bg-ai-bubble text-ai-bubble-text border border-border rounded-bl-md"
               }`}
             >
-              <div className="whitespace-pre-wrap break-words">{message.content}</div>
+              {isUser ? (
+                <div className="whitespace-pre-wrap break-words">{message.content}</div>
+              ) : (
+                <div className="ai-markdown break-words">
+                  <ReactMarkdown
+                    remarkPlugins={remarkPlugins}
+                    rehypePlugins={rehypePlugins}
+                  >
+                    {message.content}
+                  </ReactMarkdown>
+                  {isStreaming && <span className="streaming-cursor" />}
+                </div>
+              )}
 
               {/* Copy button for AI responses */}
-              {!isUser && (
+              {!isUser && !isStreaming && message.content && (
                 <button
                   onClick={handleCopy}
                   className="absolute -bottom-8 left-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center gap-1 text-xs text-text-muted hover:text-text-secondary px-2 py-1 rounded-md hover:bg-surface-hover"

@@ -3,19 +3,20 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import type { Message } from "@/lib/types";
 import { generateId } from "@/lib/types";
-import { askQuestion, askWithImage } from "@/lib/api";
+import { askApi } from "@/lib/api";
 import ChatBubble from "@/components/ChatBubble";
 import InputBar from "@/components/InputBar";
-import LoadingIndicator from "@/components/LoadingIndicator";
 import EmptyState from "@/components/EmptyState";
 import Header from "@/components/Header";
 
 export default function Home() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [streamingId, setStreamingId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
-  // Auto-scroll to bottom when messages change or loading state changes
+  // Auto-scroll to bottom when messages change
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTo({
@@ -23,65 +24,91 @@ export default function Home() {
         behavior: "smooth",
       });
     }
-  }, [messages, isLoading]);
+  }, [messages]);
 
-  const addMessage = useCallback((role: Message["role"], content: string, imageUrl?: string) => {
-    const msg: Message = {
-      id: generateId(),
-      role,
-      content,
-      imageUrl,
-      timestamp: new Date(),
-    };
-    setMessages((prev) => [...prev, msg]);
-    return msg;
-  }, []);
+  const handleSend = useCallback(
+    async (text?: string, image?: File) => {
+      if (!text && !image) return;
 
-  const handleSendText = useCallback(
-    async (text: string) => {
-      addMessage("user", text);
+      // Add user message
+      const userImageUrl = image ? URL.createObjectURL(image) : undefined;
+      const userMsg: Message = {
+        id: generateId(),
+        role: "user",
+        content: text || "",
+        imageUrl: userImageUrl,
+        timestamp: new Date(),
+      };
+
+      // Create AI placeholder message
+      const aiId = generateId();
+      const aiMsg: Message = {
+        id: aiId,
+        role: "ai",
+        content: "",
+        isStreaming: true,
+        timestamp: new Date(),
+      };
+
+      setMessages((prev) => [...prev, userMsg, aiMsg]);
       setIsLoading(true);
+      setStreamingId(aiId);
+
+      // Abort controller for timeout
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const timeoutId = setTimeout(() => controller.abort(), image ? 120000 : 60000);
 
       try {
-        const answer = await askQuestion(text);
-        addMessage("ai", answer);
+        await askApi({
+          question: text,
+          image,
+          signal: controller.signal,
+          onChunk: (chunk) => {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === aiId ? { ...m, content: m.content + chunk } : m
+              )
+            );
+          },
+        });
+
+        // Mark streaming complete
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === aiId ? { ...m, isStreaming: false } : m
+          )
+        );
       } catch (error: unknown) {
         const errorMessage =
-          error instanceof Error
-            ? error.message
-            : "Something went wrong. Please try again.";
-        addMessage("ai", `⚠️ ${errorMessage}`);
+          error instanceof DOMException && error.name === "AbortError"
+            ? "Request timed out. Please try again."
+            : error instanceof Error
+              ? error.message
+              : "Something went wrong. Please try again.";
+
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === aiId
+              ? { ...m, content: `⚠️ ${errorMessage}`, isStreaming: false }
+              : m
+          )
+        );
       } finally {
+        clearTimeout(timeoutId);
         setIsLoading(false);
+        setStreamingId(null);
+        abortRef.current = null;
       }
     },
-    [addMessage]
-  );
-
-  const handleSendImage = useCallback(
-    async (file: File) => {
-      const imageUrl = URL.createObjectURL(file);
-      addMessage("user", "", imageUrl);
-      setIsLoading(true);
-
-      try {
-        const answer = await askWithImage(file);
-        addMessage("ai", answer);
-      } catch (error: unknown) {
-        const errorMessage =
-          error instanceof Error
-            ? error.message
-            : "Something went wrong. Please try again.";
-        addMessage("ai", `⚠️ ${errorMessage}`);
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [addMessage]
+    []
   );
 
   const handleClearChat = useCallback(() => {
+    if (abortRef.current) abortRef.current.abort();
     setMessages([]);
+    setIsLoading(false);
+    setStreamingId(null);
   }, []);
 
   return (
@@ -95,9 +122,12 @@ export default function Home() {
         ) : (
           <div className="max-w-3xl mx-auto w-full px-4 md:px-6 py-6">
             {messages.map((msg) => (
-              <ChatBubble key={msg.id} message={msg} />
+              <ChatBubble
+                key={msg.id}
+                message={msg}
+                isStreaming={msg.id === streamingId}
+              />
             ))}
-            {isLoading && <LoadingIndicator />}
             {/* Extra space so last message is never obscured by input bar */}
             <div className="h-4" />
           </div>
@@ -106,11 +136,7 @@ export default function Home() {
 
       {/* Input Bar */}
       <div className="max-w-3xl mx-auto w-full">
-        <InputBar
-          onSendText={handleSendText}
-          onSendImage={handleSendImage}
-          disabled={isLoading}
-        />
+        <InputBar onSend={handleSend} disabled={isLoading} />
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ export interface Message {
   role: "user" | "ai";
   content: string;
   imageUrl?: string;
+  isStreaming?: boolean;
   timestamp: Date;
 }
 

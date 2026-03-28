@@ -121,3 +121,131 @@ body {
 .animate-slide-in-left {
   animation: slideInLeft 0.35s ease-out both;
 }
+
+/* Blinking cursor for streaming */
+@keyframes blink-cursor {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.streaming-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  background: var(--color-accent);
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  animation: blink-cursor 0.8s step-end infinite;
+}
+
+/* KaTeX Dark Theme Overrides */
+.katex {
+  color: inherit !important;
+  font-size: 1.05em !important;
+}
+
+.katex-display {
+  margin: 0.8em 0 !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 0;
+}
+
+.katex-display > .katex {
+  text-align: left !important;
+}
+
+/* Markdown inside AI bubbles */
+.ai-markdown h1,
+.ai-markdown h2,
+.ai-markdown h3 {
+  font-weight: 600;
+  margin-top: 1em;
+  margin-bottom: 0.4em;
+  color: var(--color-text-primary);
+}
+.ai-markdown h1 { font-size: 1.3em; }
+.ai-markdown h2 { font-size: 1.15em; }
+.ai-markdown h3 { font-size: 1.05em; }
+
+.ai-markdown p {
+  margin: 0.4em 0;
+  line-height: 1.7;
+}
+
+.ai-markdown ul,
+.ai-markdown ol {
+  margin: 0.4em 0;
+  padding-left: 1.4em;
+}
+
+.ai-markdown li {
+  margin: 0.2em 0;
+  line-height: 1.6;
+}
+
+.ai-markdown code {
+  background: rgba(124, 92, 252, 0.12);
+  padding: 0.15em 0.4em;
+  border-radius: 4px;
+  font-size: 0.88em;
+  font-family: var(--font-mono);
+}
+
+.ai-markdown pre {
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 12px 16px;
+  overflow-x: auto;
+  margin: 0.6em 0;
+}
+
+.ai-markdown pre code {
+  background: none;
+  padding: 0;
+  font-size: 0.85em;
+}
+
+.ai-markdown blockquote {
+  border-left: 3px solid var(--color-accent);
+  padding-left: 12px;
+  margin: 0.6em 0;
+  color: var(--color-text-secondary);
+}
+
+.ai-markdown strong {
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.ai-markdown a {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ai-markdown hr {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  margin: 1em 0;
+}
+
+.ai-markdown table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.6em 0;
+  font-size: 0.9em;
+}
+
+.ai-markdown th,
+.ai-markdown td {
+  border: 1px solid var(--color-border);
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.ai-markdown th {
+  background: rgba(124, 92, 252, 0.08);
+  font-weight: 600;
+}
